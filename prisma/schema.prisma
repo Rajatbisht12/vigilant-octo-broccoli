@@ -1,0 +1,113 @@
+// This is your Prisma schema file
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id      String   @id @default(uuid())
+  email   String   @unique
+  buyers  Buyer[]
+  history BuyerHistory[] @relation("ChangedBy")
+}
+
+model Buyer {
+  id           String        @id @default(uuid())
+  fullName     String       @db.VarChar(80)
+  email        String?
+  phone        String       @db.VarChar(15)
+  city         City
+  propertyType PropertyType
+  bhk          BHK?
+  purpose      Purpose
+  budgetMin    Int
+  budgetMax    Int
+  timeline     Timeline
+  source       Source
+  status       Status       @default(New)
+  notes        String?      @db.Text
+  tags         String[]
+  owner        User         @relation(fields: [ownerId], references: [id])
+  ownerId      String
+  updatedAt    DateTime     @updatedAt
+  history      BuyerHistory[]
+
+  @@index([ownerId])
+}
+
+model BuyerHistory {
+  id          String   @id @default(uuid())
+  buyer       Buyer    @relation(fields: [buyerId], references: [id])
+  buyerId     String
+  changedBy   User     @relation("ChangedBy", fields: [changedById], references: [id])
+  changedById String
+  changedAt   DateTime @default(now())
+  diff        Json
+
+  @@index([buyerId])
+  @@index([changedById])
+}
+
+enum City {
+  Bangalore
+  Mumbai
+  Delhi
+  Pune
+  Hyderabad
+  Chennai
+  Kolkata
+}
+
+enum PropertyType {
+  Apartment
+  Villa
+  Plot
+  Commercial
+  Industrial
+}
+
+enum BHK {
+  Studio
+  One
+  Two
+  Three
+  Four
+  FivePlus
+}
+
+enum Purpose {
+  Investment
+  SelfUse
+  Rental
+}
+
+enum Timeline {
+  Immediate
+  ThreeMonths
+  SixMonths
+  OneYear
+  MoreThanYear
+}
+
+enum Source {
+  Website
+  Referral
+  SocialMedia
+  DirectCall
+  Property99
+  Other
+}
+
+enum Status {
+  New
+  Contacted
+  Qualified
+  Negotiating
+  Won
+  Lost
+  OnHold
+}

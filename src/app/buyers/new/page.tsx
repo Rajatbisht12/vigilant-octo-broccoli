@@ -1,0 +1,341 @@
+'use client';
+
+import { useState } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useRouter } from 'next/navigation';
+import { z } from 'zod';
+
+// Import the schema from a shared location
+const createBuyerSchema = z.object({
+  fullName: z.string().min(2).max(80),
+  email: z.string().email().optional().nullable(),
+  phone: z.string().regex(/^\d{10,15}$/, 'Phone must be between 10 and 15 digits'),
+  city: z.enum(['Bangalore', 'Mumbai', 'Delhi', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata']),
+  propertyType: z.enum(['Apartment', 'Villa', 'Plot', 'Commercial', 'Industrial']),
+  bhk: z.enum(['Studio', 'One', 'Two', 'Three', 'Four', 'FivePlus']).optional(),
+  purpose: z.enum(['Investment', 'SelfUse', 'Rental']),
+  budgetMin: z.number().int().positive(),
+  budgetMax: z.number().int().positive(),
+  timeline: z.enum(['Immediate', 'ThreeMonths', 'SixMonths', 'OneYear', 'MoreThanYear']),
+  source: z.enum(['Website', 'Referral', 'SocialMedia', 'DirectCall', 'Property99', 'Other']),
+  notes: z.string().max(1000).optional(),
+  tags: z.array(z.string()),
+}).refine(
+  (data) => {
+    if (data.propertyType === 'Apartment' || data.propertyType === 'Villa') {
+      return data.bhk != null;
+    }
+    return true;
+  },
+  {
+    message: 'BHK is required for Apartment and Villa',
+    path: ['bhk'],
+  }
+).refine(
+  (data) => data.budgetMax >= data.budgetMin,
+  {
+    message: 'Maximum budget must be greater than or equal to minimum budget',
+    path: ['budgetMax'],
+  }
+);
+
+type FormData = z.infer<typeof createBuyerSchema>;
+
+export default function NewBuyerPage() {
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    watch,
+    formState: { errors },
+  } = useForm<FormData>({
+    resolver: zodResolver(createBuyerSchema),
+    defaultValues: {
+      tags: [],
+      budgetMin: 0,
+      budgetMax: 0,
+    },
+  });
+
+  const propertyType = watch('propertyType');
+  const showBhk = propertyType === 'Apartment' || propertyType === 'Villa';
+
+  const onSubmit = async (data: FormData) => {
+    try {
+      setIsSubmitting(true);
+      const response = await fetch('/api/buyers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to create buyer');
+      }
+
+      router.push('/buyers');
+    } catch (error) {
+      console.error('Error creating buyer:', error);
+      alert(error instanceof Error ? error.message : 'Failed to create buyer');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto p-6">
+      <h1 className="text-2xl font-bold mb-6">Add New Buyer Lead</h1>
+      
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Basic Information */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Full Name *</label>
+            <input
+              type="text"
+              {...register('fullName')}
+              className="w-full p-2 border rounded"
+            />
+            {errors.fullName && (
+              <p className="text-red-500 text-sm">{errors.fullName.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Email</label>
+            <input
+              type="email"
+              {...register('email')}
+              className="w-full p-2 border rounded"
+            />
+            {errors.email && (
+              <p className="text-red-500 text-sm">{errors.email.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Phone *</label>
+            <input
+              type="tel"
+              {...register('phone')}
+              className="w-full p-2 border rounded"
+            />
+            {errors.phone && (
+              <p className="text-red-500 text-sm">{errors.phone.message}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Property Details */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">City *</label>
+            <select {...register('city')} className="w-full p-2 border rounded">
+              <option value="">Select City</option>
+              <option value="Bangalore">Bangalore</option>
+              <option value="Mumbai">Mumbai</option>
+              <option value="Delhi">Delhi</option>
+              <option value="Pune">Pune</option>
+              <option value="Hyderabad">Hyderabad</option>
+              <option value="Chennai">Chennai</option>
+              <option value="Kolkata">Kolkata</option>
+            </select>
+            {errors.city && (
+              <p className="text-red-500 text-sm">{errors.city.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Property Type *</label>
+            <select {...register('propertyType')} className="w-full p-2 border rounded">
+              <option value="">Select Property Type</option>
+              <option value="Apartment">Apartment</option>
+              <option value="Villa">Villa</option>
+              <option value="Plot">Plot</option>
+              <option value="Commercial">Commercial</option>
+              <option value="Industrial">Industrial</option>
+            </select>
+            {errors.propertyType && (
+              <p className="text-red-500 text-sm">{errors.propertyType.message}</p>
+            )}
+          </div>
+
+          {showBhk && (
+            <div>
+              <label className="block text-sm font-medium mb-1">BHK *</label>
+              <select {...register('bhk')} className="w-full p-2 border rounded">
+                <option value="">Select BHK</option>
+                <option value="Studio">Studio</option>
+                <option value="One">1 BHK</option>
+                <option value="Two">2 BHK</option>
+                <option value="Three">3 BHK</option>
+                <option value="Four">4 BHK</option>
+                <option value="FivePlus">5+ BHK</option>
+              </select>
+              {errors.bhk && (
+                <p className="text-red-500 text-sm">{errors.bhk.message}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Budget and Timeline */}
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Min Budget *</label>
+              <input
+                type="number"
+                {...register('budgetMin', { valueAsNumber: true })}
+                className="w-full p-2 border rounded"
+              />
+              {errors.budgetMin && (
+                <p className="text-red-500 text-sm">{errors.budgetMin.message}</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Max Budget *</label>
+              <input
+                type="number"
+                {...register('budgetMax', { valueAsNumber: true })}
+                className="w-full p-2 border rounded"
+              />
+              {errors.budgetMax && (
+                <p className="text-red-500 text-sm">{errors.budgetMax.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Timeline *</label>
+            <select {...register('timeline')} className="w-full p-2 border rounded">
+              <option value="">Select Timeline</option>
+              <option value="Immediate">Immediate</option>
+              <option value="ThreeMonths">Within 3 Months</option>
+              <option value="SixMonths">Within 6 Months</option>
+              <option value="OneYear">Within 1 Year</option>
+              <option value="MoreThanYear">More than 1 Year</option>
+            </select>
+            {errors.timeline && (
+              <p className="text-red-500 text-sm">{errors.timeline.message}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Purpose and Source */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Purpose *</label>
+            <select {...register('purpose')} className="w-full p-2 border rounded">
+              <option value="">Select Purpose</option>
+              <option value="Investment">Investment</option>
+              <option value="SelfUse">Self Use</option>
+              <option value="Rental">Rental</option>
+            </select>
+            {errors.purpose && (
+              <p className="text-red-500 text-sm">{errors.purpose.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Source *</label>
+            <select {...register('source')} className="w-full p-2 border rounded">
+              <option value="">Select Source</option>
+              <option value="Website">Website</option>
+              <option value="Referral">Referral</option>
+              <option value="SocialMedia">Social Media</option>
+              <option value="DirectCall">Direct Call</option>
+              <option value="Property99">Property99</option>
+              <option value="Other">Other</option>
+            </select>
+            {errors.source && (
+              <p className="text-red-500 text-sm">{errors.source.message}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Notes and Tags */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Notes</label>
+            <textarea
+              {...register('notes')}
+              className="w-full p-2 border rounded"
+              rows={4}
+            />
+            {errors.notes && (
+              <p className="text-red-500 text-sm">{errors.notes.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Tags</label>
+            <Controller
+              name="tags"
+              control={control}
+              render={({ field }) => (
+                <div>
+                  <input
+                    type="text"
+                    className="w-full p-2 border rounded"
+                    placeholder="Add tags (press Enter to add)"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const input = e.target as HTMLInputElement;
+                        const value = input.value.trim();
+                        if (value && !field.value.includes(value)) {
+                          field.onChange([...field.value, value]);
+                          input.value = '';
+                        }
+                      }
+                    }}
+                  />
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {field.value.map((tag, index) => (
+                      <span
+                        key={index}
+                        className="bg-gray-100 px-2 py-1 rounded-full text-sm flex items-center"
+                      >
+                        {tag}
+                        <button
+                          type="button"
+                          className="ml-2 text-gray-500 hover:text-gray-700"
+                          onClick={() => {
+                            field.onChange(field.value.filter((_, i) => i !== index));
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            />
+            {errors.tags && (
+              <p className="text-red-500 text-sm">{errors.tags.message}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="pt-4">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 disabled:bg-blue-300"
+          >
+            {isSubmitting ? 'Creating...' : 'Create Buyer Lead'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
